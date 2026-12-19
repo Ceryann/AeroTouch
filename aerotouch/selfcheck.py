@@ -57,6 +57,13 @@ def run(cfg: Config) -> int:
         except Exception as exc:  # hotkey opsional -> hanya peringatan
             print(f"            PERINGATAN: pynput tidak bisa dimuat: {exc}")
 
+        step("tkinter (overlay/pengaturan; opsional)")
+        try:
+            import tkinter  # noqa: F401
+            print(f"            ok (Tk {tkinter.TkVersion})")
+        except Exception as exc:  # opsional -> hanya peringatan
+            print(f"            PERINGATAN: tkinter tidak bisa dimuat, overlay/pengaturan nonaktif: {exc}")
+
         step("backend input OS")
         from .backends import get_backend
         backend = get_backend("auto")

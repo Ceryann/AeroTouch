@@ -30,6 +30,7 @@ def make_hand(index=True, middle=True, ring=True, pinky=True, thumb=True, pinch=
     return HandLandmarks(points=pts, confidence=0.95)
 
 
-def ev(label, palm=(0.5, 0.5), scroll_y=0.4, t=0.0, raw=None) -> GestureEvent:
-    return GestureEvent(int(t * 1000), label, 1.0, "0",
-                        {"palm_x": palm[0], "palm_y": palm[1], "scroll_y": scroll_y})
+def ev(label, palm=(0.5, 0.5), scroll_y=0.4, t=0.0, raw=None, pinch_xy=(0.5, 0.5), hand_id="0") -> GestureEvent:
+    return GestureEvent(int(t * 1000), label, 1.0, hand_id,
+                        {"palm_x": palm[0], "palm_y": palm[1], "scroll_y": scroll_y,
+                         "pinch_x": pinch_xy[0], "pinch_y": pinch_xy[1]})

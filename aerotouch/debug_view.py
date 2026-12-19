@@ -14,7 +14,7 @@ def draw(lf: LandmarkFrame, event: GestureEvent | None, state: str, stable: str,
          cfg: Config, total_ms: float):
     img = lf.frame_bgr
     h, w = img.shape[:2]
-    x0, y0, x1, y1 = cfg.active_region
+    x0, y0, x1, y1 = cfg.effective_region
     cv2.rectangle(img, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h)), (0, 160, 0), 1)
     for hand in lf.hands:
         px = [(int(x * w), int(y * h)) for x, y, _ in hand.points]

@@ -43,7 +43,12 @@ Semua gestur **diabaikan** sampai kamu masuk ke *mode kursor*, jadi tangan boleh
 | 🤏 | Pinch ibu jari + **jari tengah** | **Klik kanan** |
 | ✌️ | Dua jari (telunjuk + tengah), naik/turun | **Scroll** (makin jauh dari titik awal, makin cepat) |
 | ✊ | Kepalan, ditahan 0,5 dtk (atau tangan hilang > 1 dtk) | **Keluar mode kursor** |
+| 🤌🤌 | **Pinch dengan dua tangan**, jauhkan / dekatkan | **Zoom in / out** (`Ctrl` + scroll) |
 | 🤙 | **Shaka** (ibu jari + kelingking), ditahan 2 dtk | **Freeze / unfreeze**, aktif kapan saja |
+
+**Zoom:** saat dua tangan terlihat di dalam mode, aksi satu tangan dijeda (supaya pinch yang sedang terbentuk tidak jadi klik); zoom aktif bila kedua tangan pinch. Mematikan zoom (`zoom_enabled` atau `num_hands: 1`) mengembalikan perilaku satu tangan dan menghemat CPU.
+
+**Guard input fisik:** begitu mouse atau keyboard asli dipakai, tombol gestur dilepas, mode kursor ditutup, dan output gestur dijeda 0,4 dtk (`physical_guard_s`). Untuk kembali, tahan telapak terbuka. Gerak mouse asli dideteksi dari selisih posisi kursor; klik, roda, dan tombol keyboard lewat listener global yang mengabaikan event injeksi AeroTouch sendiri. Tidak aktif di mode `--dry-run`.
 
 Pose yang tidak dikenali di dalam mode hanya ditahan: tidak keluar mode dan tidak menghasilkan aksi. Tombol mouse yang sedang tertekan **selalu dilepas** bila pinch hilang, tangan hilang lebih dari 0,2 dtk, freeze, keluar mode, atau program ditutup, jadi tombol tidak akan nyangkut.
 
@@ -192,6 +197,15 @@ python -m aerotouch --selfcheck      :: verifikasi dependensi + model tanpa kame
 python -m aerotouch --print-config   :: tampilkan konfigurasi efektif
 ```
 
+### Kalibrasi dan pengaturan
+
+| Berkas | Fungsi |
+|---|---|
+| **`kalibrasi.bat`** | Wizard ~1 menit: merekam 25 sampel telapak terbuka, kepalan, pinch telunjuk, dan pinch jari tengah, lalu menurunkan `ext_ratio`, `pinch_on`, `pinch_off` dari tanganmu |
+| **`pengaturan.bat`** | Sensitivitas kursor, kecepatan scroll/zoom, balik arah, overlay, jeda input fisik, dan menonaktifkan gestur (klik, klik kanan, scroll, zoom) |
+
+Keduanya menulis **profil JSON lokal** (`%APPDATA%\AeroTouch\profile.json`) yang dimuat otomatis; `--no-profile` mengabaikannya dan `--config` menimpanya. Kalibrasi ini **menyetel ambang classifier heuristik**, bukan melatih model ML. `open_palm`, `fist`, dan `shaka` sengaja tidak bisa dimatikan karena menjadi jalur masuk, keluar, dan pengaman. Pengaturan baru berlaku saat AeroTouch dijalankan ulang.
+
 ### Build `.exe` portabel (GitHub Actions)
 
 Workflow `build-windows.yml` menjalankan tes, membangun `AeroTouch.exe` dengan PyInstaller (model sudah terbundel), lalu menjalankan `--selfcheck` pada hasil build.
@@ -234,6 +248,11 @@ Semua ambang batas ada di `aerotouch/config.py`. Untuk menimpanya, buat berkas J
 | `active_region` | (0,2 · 0,15 · 0,8 · 0,75) | Area frame yang dipetakan ke seluruh layar |
 | `min_confidence` | 0,8 | Keyakinan minimum sebuah label gestur |
 | `freeze_hold_s` | 2,0 | Lama shaka ditahan untuk freeze |
+| `cursor_sensitivity` | 1,0 | Naik = region aktif mengecil, tangan bergerak lebih sedikit |
+| `zoom_gain` / `zoom_deadzone` / `zoom_invert` | 25 / 0,004 / `false` | Kecepatan, zona mati, dan arah zoom |
+| `physical_guard` / `physical_guard_s` | `true` / 0,4 | Jeda gestur saat mouse atau keyboard asli dipakai |
+| `disabled_gestures` | `[]` | Subset dari `pinch`, `pinch_middle`, `two_finger`, `zoom` |
+| `overlay` | `true` | Overlay status (`--no-overlay` untuk menyembunyikan) |
 
 Urutan tuning yang disarankan: (1) pastikan label benar di `--dry-run`, (2) atur masuk/keluar mode, (3) atur pinch dan drag, (4) atur kehalusan kursor, (5) atur scroll, (6) baca log latensi.
 
@@ -250,6 +269,11 @@ AeroTouch/
 │   ├── inference.py         # thread 2: MediaPipe HandLandmarker
 │   ├── classifier.py        # landmark → label gestur
 │   ├── state_machine.py     # label → ActionCommand (mode kursor)
+│   ├── zoom.py              # pinch dua tangan → Ctrl + scroll
+│   ├── guard.py             # deteksi mouse/keyboard asli (jeda gestur)
+│   ├── overlay.py           # overlay status always-on-top (tkinter)
+│   ├── calibration.py       # wizard kalibrasi + profil pengguna
+│   ├── settings.py          # jendela pengaturan
 │   ├── cursor_mapper.py     # posisi tangan → piksel layar
 │   ├── one_euro.py          # filter penghalus
 │   ├── config.py            # semua ambang batas
@@ -265,7 +289,7 @@ AeroTouch/
 ├── scripts/download_model.py
 ├── packaging/               # launcher dan petunjuk untuk build .exe
 ├── .github/workflows/       # build Windows + peta kode otomatis
-├── setup.bat · jalankan.bat · jalankan-dryrun.bat · cek-instalasi.bat
+├── setup.bat · jalankan.bat · jalankan-dryrun.bat · cek-instalasi.bat · kalibrasi.bat · pengaturan.bat
 └── requirements.txt
 ```
 
@@ -294,7 +318,7 @@ Metrik `frame_total` dan `pinch->click` dihitung sejak `cap.read()` kembali. **L
 
 ## Status pengujian
 
-- **Otomatis (58 tes, tanpa kamera):** One Euro Filter, classifier dengan landmark sintetis, state machine (mode kursor, klik, drag, klik kanan, scroll, freeze, pelepasan tombol), pemetaan kursor, dan pipeline end-to-end dengan backend dry-run.
+- **Otomatis (95 tes, tanpa kamera):** One Euro Filter, classifier dengan landmark sintetis, state machine (mode kursor, klik, drag, klik kanan, scroll, freeze, pelepasan tombol, jeda input fisik), zoom dua tangan, penurunan ambang kalibrasi, profil dan pengaturan, pemetaan kursor, dan pipeline end-to-end dengan backend dry-run.
 - **Manual:** kamera, MediaPipe, dan klasifikasi gestur sudah dicoba di laptop Windows dalam mode dry-run. Injeksi mouse sungguhan untuk tombol turun/naik, drag, dan klik kanan masih perlu diverifikasi di perangkat nyata.
 - Semua ambang klasifikasi adalah nilai awal dan perlu disesuaikan dengan tangan dan kamera masing-masing.
 
@@ -302,9 +326,6 @@ Metrik `frame_total` dan `pinch->click` dihitung sejak `cap.read()` kembali. **L
 
 ## Rencana
 
-- Zoom dengan pinch dua tangan (`Ctrl` + scroll)
-- Overlay status (system tray dan indikator gestur)
-- Penjaga input fisik: output gestur dijeda saat mouse atau keyboard asli dipakai
-- Kalibrasi gestur per pengguna
-- Antarmuka pengaturan
-- Dukungan multi-monitor dan macOS
+- Ikon system tray (overlay status sudah ada, tray belum)
+- Dukungan multi-monitor dan macOS (`InputBackend` baru)
+- Kalibrasi berbasis ML bila penyetelan ambang tidak cukup

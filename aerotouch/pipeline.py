@@ -1,6 +1,7 @@
 """Wiring tiga thread (PRD §9.2): capture -> inference -> control loop (thread utama)."""
 from __future__ import annotations
 
+import dataclasses
 import logging
 import queue
 import threading
@@ -10,9 +11,12 @@ from .backends import InputBackend
 from .classifier import HeuristicClassifier
 from .config import Config
 from .cursor_mapper import CursorMapper
+from .guard import PhysicalInputGuard
 from .metrics import LatencyStats
+from .overlay import OverlayStatus
 from .state_machine import GestureStateMachine
-from .types import ActionCommand, LandmarkFrame
+from .types import NONE, ActionCommand, GestureEvent, LandmarkFrame
+from .zoom import ZoomGesture
 
 log = logging.getLogger(__name__)
 
@@ -27,16 +31,37 @@ class Pipeline:
         self.classifier = HeuristicClassifier(cfg)
         self.sm = GestureStateMachine(cfg)
         self.mapper = CursorMapper(cfg, sw, sh)
+        self.zoom = ZoomGesture(cfg)
+        self.guard = PhysicalInputGuard(cfg, self.sm.request_physical_guard)
         self.stats = LatencyStats()
         self.last_event = None
+        self._got_frame = False
+        self._camera_error = False
+
+    def _classify_all(self, lf: LandmarkFrame) -> list[GestureEvent]:
+        hands = lf.hands[:2]
+        if len(hands) == 1:
+            ids = ["0"]
+        else:  # dua tangan: pakai handedness bila unik agar hysteresis pinch tidak tertukar
+            names = lf.handedness[:2]
+            ids = names if len(names) == len(hands) and len(set(names)) == len(hands) else [str(i) for i in range(len(hands))]
+        return [self.classifier.classify(h, lf.timestamp_ms, hand_id=hid) for h, hid in zip(hands, ids)]
 
     # ---- satu frame: klasifikasi -> state machine -> eksekusi ----
     def process(self, lf: LandmarkFrame) -> float:
+        self._got_frame = True
         t0 = time.perf_counter()
-        event = self.classifier.classify(lf.hands[0], lf.timestamp_ms) if lf.hands else None
+        events = self._classify_all(lf)
+        event = events[0] if events else None
         self.last_event = event
         t1 = time.perf_counter()
-        cmds = self.sm.update(event, lf.t_capture)
+        # Dua tangan terlihat = mode zoom: aksi satu tangan dijeda (label dianggap NONE) supaya
+        # pinch yang sedang terbentuk tidak menjadi klik. Mati bila zoom dinonaktifkan.
+        two_hands = self.cfg.zoom_available and len(events) >= 2
+        sm_event = dataclasses.replace(event, label=NONE) if (two_hands and event) else event
+        self.guard.poll(self.backend)
+        cmds = self.sm.update(sm_event, lf.t_capture)
+        cmds += self.zoom.update(events if two_hands else [], lf.t_capture, self.sm.engaged)
         t2 = time.perf_counter()
         self._execute(cmds)
         t3 = time.perf_counter()
@@ -71,10 +96,18 @@ class Pipeline:
                 log.info("CLICK %s", p["button"])
             elif a == "scroll":
                 self.backend.scroll(p["notches"])
+            elif a == "zoom":
+                self.backend.zoom(p["notches"])
             elif a == "mode":
                 log.info("MODE KURSOR %s", "AKTIF" if p["on"] else "nonaktif (gestur diabaikan)")
             elif a == "freeze":
                 log.warning("FREEZE %s", "AKTIF (input gestur dihentikan)" if p["on"] else "dilepas")
+
+    def current_status(self) -> OverlayStatus:
+        """Dibaca thread overlay; hanya membaca atribut sederhana."""
+        camera = "error" if self._camera_error else ("ok" if self._got_frame else "waiting")
+        return OverlayStatus(state=self.sm.state.value, gesture=self.sm.stable_label, camera=camera,
+                             zoom=self.zoom.active, guard=self.sm.guard_active(time.perf_counter()))
 
     # ---- siklus hidup ----
     def run(self) -> None:
@@ -85,6 +118,12 @@ class Pipeline:
         inf = InferenceThread(self.cfg, self.frame_q, self.landmark_q, self.stop)
         cap = CaptureThread(self.cfg, self.frame_q, self.stop)
         hotkeys = self._start_hotkeys()
+        self.guard.start(self.backend)
+        overlay = None
+        if self.cfg.overlay:
+            from .overlay import StatusOverlay
+            overlay = StatusOverlay(self.current_status, self.stop)
+            overlay.start()
         cap.start()
         inf.start()
         log.info("Berjalan. Masuk mode kursor: tahan telapak terbuka %.1f dtk. Freeze: %s | Keluar: %s%s",
@@ -106,9 +145,11 @@ class Pipeline:
         except KeyboardInterrupt:
             pass
         finally:
+            self._camera_error = bool(cap.error)
             self.stop.set()
             if hotkeys:
                 hotkeys.stop()
+            self.guard.stop()
             cap.join(timeout=1.0)
             inf.join(timeout=1.0)
             self.backend.close()  # melepas tombol mouse yang masih tertekan

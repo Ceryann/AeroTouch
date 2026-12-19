@@ -93,10 +93,11 @@ class HeuristicClassifier:
             label, confidence = SHAKA, conf(min(min(margin.values()), thumb_margin))
 
         raw_label = label
-        if confidence < cfg.min_confidence:
+        if confidence < cfg.min_confidence or label in cfg.disabled_gestures:
             label = NONE
 
         palm = pts[[WRIST, INDEX_MCP, MIDDLE_MCP, RING_MCP, PINKY_MCP], :2].mean(axis=0)
+        pinch_pt = (pts[THUMB_TIP, :2] + pts[INDEX_TIP, :2]) / 2.0  # titik acuan zoom dua tangan
         return GestureEvent(
             timestamp_ms=timestamp_ms,
             label=label,
@@ -105,6 +106,8 @@ class HeuristicClassifier:
             metadata={
                 "palm_x": float(palm[0]),
                 "palm_y": float(palm[1]),
+                "pinch_x": float(pinch_pt[0]),
+                "pinch_y": float(pinch_pt[1]),
                 "scroll_y": float((pts[INDEX_TIP, 1] + pts[MIDDLE_TIP, 1]) / 2.0),
                 "pinch_ratio": pinch_ratio,
                 "pinch_mid_ratio": pinch_mid_ratio,

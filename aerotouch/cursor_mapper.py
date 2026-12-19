@@ -19,7 +19,7 @@ class CursorMapper:
         self._last_t = None
 
     def map(self, nx: float, ny: float, t: float) -> tuple[int, int]:
-        x0, y0, x1, y1 = self.cfg.active_region
+        x0, y0, x1, y1 = self.cfg.effective_region
         u = min(max((nx - x0) / (x1 - x0), 0.0), 1.0)
         v = min(max((ny - y0) / (y1 - y0), 0.0), 1.0)
         px, py = u * (self.sw - 1), v * (self.sh - 1)

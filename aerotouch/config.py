@@ -6,6 +6,11 @@ import sys
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from .types import PINCH, PINCH_MIDDLE, TWO_FINGER
+
+# Gestur yang boleh dimatikan pengguna (FR-11). open_palm/fist/shaka sengaja tidak boleh:
+# ketiganya jalur masuk, keluar, dan pengaman.
+DISABLEABLE_GESTURES = (PINCH, PINCH_MIDDLE, TWO_FINGER, "zoom")
 
 
 def _resource_root() -> Path:
@@ -29,7 +34,7 @@ class Config:
 
     # --- inference ---
     model_path: str = str(_ROOT / "models" / "hand_landmarker.task")
-    num_hands: int = 1  # satu tangan cukup untuk kontrol kursor (zoom dua tangan masih rencana)
+    num_hands: int = 2  # 2 = zoom dua tangan aktif; 1 = hemat CPU (zoom tidak bisa)
     min_hand_detection_confidence: float = 0.6
     min_hand_presence_confidence: float = 0.5
     min_tracking_confidence: float = 0.5
@@ -61,6 +66,26 @@ class Config:
     scroll_max_rate: float = 30.0     # notch/detik maksimum
     scroll_invert: bool = False
 
+    # --- zoom (pinch dua tangan -> Ctrl + scroll) ---
+    zoom_enabled: bool = True
+    zoom_confirm_frames: int = 3      # kedua tangan pinch selama ini -> zoom aktif
+    zoom_release_frames: int = 3      # salah satu tangan lepas selama ini -> zoom berhenti
+    zoom_smooth: float = 0.5          # 0..1; makin kecil makin halus (dan makin lambat)
+    zoom_deadzone: float = 0.004      # perubahan jarak (tinggi frame) yang diabaikan
+    zoom_gain: float = 25.0           # notch per satuan jarak (tinggi frame)
+    zoom_max_notches: int = 3         # batas notch per frame
+    zoom_invert: bool = False
+
+    # --- guard input fisik (FR-12) ---
+    physical_guard: bool = True
+    physical_guard_s: float = 0.4     # jeda output gestur setelah mouse/keyboard asli dipakai
+    physical_move_tol_px: int = 4     # selisih posisi kursor yang dianggap digeser mouse asli
+
+    # --- konfigurasi pengguna (FR-11) ---
+    disabled_gestures: tuple = ()     # subset dari DISABLEABLE_GESTURES
+    cursor_sensitivity: float = 1.0   # >1 = region aktif mengecil (tangan bergerak lebih sedikit)
+    overlay: bool = True              # overlay status always-on-top
+
     # --- kursor ---
     active_region: tuple = (0.2, 0.15, 0.8, 0.75)  # (x0, y0, x1, y1) frame -> seluruh layar
     one_euro_min_cutoff: float = 1.0
@@ -78,12 +103,40 @@ class Config:
     def aspect(self) -> float:
         return self.width / self.height
 
+    @property
+    def zoom_available(self) -> bool:
+        return self.zoom_enabled and "zoom" not in self.disabled_gestures and self.num_hands >= 2
+
+    @property
+    def effective_region(self) -> tuple:
+        """active_region dikecilkan di sekitar pusatnya sebesar cursor_sensitivity."""
+        x0, y0, x1, y1 = self.active_region
+        s = max(self.cursor_sensitivity, 0.1)
+        if s == 1.0:
+            return (x0, y0, x1, y1)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        hw, hh = (x1 - x0) / 2 / s, (y1 - y0) / 2 / s
+        return (cx - hw, cy - hh, cx + hw, cy + hh)
+
+    def validate(self) -> None:
+        bad = set(self.disabled_gestures) - set(DISABLEABLE_GESTURES)
+        if bad:
+            raise ValueError(f"Gestur tidak boleh dimatikan/tidak dikenal: {sorted(bad)}; "
+                             f"yang boleh: {list(DISABLEABLE_GESTURES)}")
+        if not 0.2 <= self.cursor_sensitivity <= 5.0:
+            raise ValueError("cursor_sensitivity harus di antara 0.2 dan 5.0")
+        if self.physical_guard_s < 0:
+            raise ValueError("physical_guard_s tidak boleh negatif")
+
     @classmethod
     def from_json(cls, path: str) -> "Config":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         unknown = set(data) - {f.name for f in fields(cls)}
         if unknown:
             raise ValueError(f"Kunci konfigurasi tidak dikenal: {sorted(unknown)}")
-        if "active_region" in data:
-            data["active_region"] = tuple(data["active_region"])
-        return cls(**data)
+        for key in ("active_region", "disabled_gestures"):
+            if key in data:
+                data[key] = tuple(data[key])
+        cfg = cls(**data)
+        cfg.validate()
+        return cfg

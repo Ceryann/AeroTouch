@@ -17,6 +17,8 @@ Model "mode kursor" (seperti touchpad):
       - kepalan ditahan `exit_hold_s`, atau tangan hilang `mode_lost_s` -> keluar mode (IDLE)
   * Pose yang tidak dikenali di dalam mode ditahan saja (tidak keluar mode, tidak ada output).
   * Tombol yang sedang tertekan SELALU dilepas bila pinch hilang, tangan hilang, atau freeze.
+  * Input fisik (mouse/keyboard asli, FR-12): tombol dilepas, mode kursor ditutup (IDLE), dan
+    semua output gestur dijeda `physical_guard_s`. Freeze (shaka/hotkey) tetap aktif saat jeda.
 """
 from __future__ import annotations
 
@@ -59,6 +61,8 @@ class GestureStateMachine:
         self._shaka_t0: Optional[float] = None
         self._shaka_latched = False
         self._toggle_request = threading.Event()  # diset dari thread hotkey
+        self._guard_request = threading.Event()   # diset dari thread listener input fisik
+        self._guard_until = -1e9
         # klik / drag / scroll
         self._click_t = -1e9       # waktu klik terakhir selesai -> kursor dikunci sebentar
         self._down_t = 0.0
@@ -70,6 +74,13 @@ class GestureStateMachine:
     def request_freeze_toggle(self) -> None:
         """Aman dipanggil dari thread lain (mis. hotkey)."""
         self._toggle_request.set()
+
+    def request_physical_guard(self) -> None:
+        """Aman dipanggil dari thread lain: ada input fisik (mouse/keyboard asli)."""
+        self._guard_request.set()
+
+    def guard_active(self, t: float) -> bool:
+        return t < self._guard_until
 
     @property
     def stable_label(self) -> str:
@@ -84,6 +95,10 @@ class GestureStateMachine:
         if self._toggle_request.is_set():
             self._toggle_request.clear()
             self._set_frozen(self.state != State.FROZEN, t, cmds)
+        if self._guard_request.is_set():
+            self._guard_request.clear()
+            if self.state != State.FROZEN:
+                self._begin_guard(t, cmds)
 
         if event is None:
             if self._last_seen is not None and t - self._last_seen < self.cfg.lost_grace_s:
@@ -94,7 +109,7 @@ class GestureStateMachine:
             self._stabilize(event.label, t)
 
         self._update_freeze_gesture(t, cmds)
-        if self.state == State.FROZEN:
+        if self.state == State.FROZEN or t < self._guard_until:
             return cmds
         self._step(event, t, cmds)
         return cmds
@@ -134,6 +149,14 @@ class GestureStateMachine:
         self._reset_scroll()
         self.state = State.FROZEN if on else State.IDLE
         cmds.append(ActionCommand("freeze", {"on": on}, _ms(t)))
+
+    def _begin_guard(self, t: float, cmds: list[ActionCommand]) -> None:
+        self._release_button(t, cmds)
+        self._reset_scroll()
+        if self.engaged:
+            self.state = State.IDLE
+            cmds.append(ActionCommand("mode", {"on": False}, _ms(t)))
+        self._guard_until = t + self.cfg.physical_guard_s
 
     # ---- helper ----
     def _release_button(self, t: float, cmds: list[ActionCommand]) -> None:

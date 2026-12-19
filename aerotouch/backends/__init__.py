@@ -9,6 +9,8 @@ log = logging.getLogger(__name__)
 
 
 class InputBackend(ABC):
+    injects_input = True  # False = tidak menyentuh OS (guard input fisik tidak perlu aktif)
+
     @abstractmethod
     def screen_size(self) -> tuple[int, int]: ...
     @abstractmethod
@@ -20,6 +22,22 @@ class InputBackend(ABC):
     def scroll(self, notches: float) -> None:
         """notches > 0 = scroll naik. 1.0 = satu 'klik' roda mouse."""
 
+    @abstractmethod
+    def ctrl(self, down: bool) -> None:
+        """Tekan/lepas tombol Ctrl (dipakai zoom)."""
+
+    def zoom(self, notches: float) -> None:
+        """Ctrl + scroll. notches > 0 = zoom in."""
+        self.ctrl(True)
+        try:
+            self.scroll(notches)
+        finally:
+            self.ctrl(False)
+
+    def physical_cursor_moved(self, tol: int) -> bool:
+        """True bila kursor tidak berada di tempat terakhir kita menaruhnya (mouse asli digeser)."""
+        return False
+
     def click(self, button: str = "left") -> None:
         self.button(button, True)
         self.button(button, False)
@@ -30,6 +48,8 @@ class InputBackend(ABC):
 
 class DryRunBackend(InputBackend):
     """Tidak menyentuh OS: hanya mencatat. Aman untuk uji pertama & untuk non-Windows."""
+
+    injects_input = False
 
     def __init__(self, size: tuple[int, int] = (1920, 1080)):
         self._size = size
@@ -43,6 +63,9 @@ class DryRunBackend(InputBackend):
         self.calls.append(("click", button)); log.info("[dry-run] CLICK %s", button)
     def scroll(self, notches):
         self.calls.append(("scroll", notches)); log.debug("[dry-run] scroll %.2f", notches)
+    def ctrl(self, down): self.calls.append(("ctrl", down))
+    def zoom(self, notches):
+        self.calls.append(("zoom", notches)); log.debug("[dry-run] zoom %.2f", notches)
 
 
 def get_backend(name: str = "auto") -> InputBackend:

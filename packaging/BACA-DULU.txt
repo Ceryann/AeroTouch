@@ -20,6 +20,14 @@ GESTUR  (semua gestur diabaikan sampai kamu masuk "mode kursor")
     Pinch ditahan lalu gerakkan      = drag
     Pinch ibu jari + jari tengah     = klik kanan
     Dua jari naik/turun              = scroll
+    Dua tangan pinch, jauhkan/dekatkan = zoom (Ctrl + scroll)
+
+PENGATURAN & KALIBRASI
+  AeroTouch-Kalibrasi.bat  : wizard ~1 menit, menyesuaikan ambang dengan tangan & kameramu
+  AeroTouch-Pengaturan.bat : sensitivitas, kecepatan scroll/zoom, matikan gestur tertentu
+  Keduanya menyimpan profil lokal yang dimuat otomatis (tidak ada data yang dikirim ke mana pun).
+  Saat mouse/keyboard asli dipakai, gestur dijeda sebentar dan mode kursor ditutup (tahan telapak
+  terbuka lagi untuk masuk).
 
 MASALAH UMUM
   - Windows SmartScreen / antivirus memperingatkan: aplikasi ini belum ditandatangani.
