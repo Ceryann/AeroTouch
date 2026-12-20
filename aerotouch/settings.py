@@ -23,6 +23,7 @@ BOOLS = [
     ("scroll_invert", "Balik arah scroll"),
     ("zoom_invert", "Balik arah zoom"),
     ("overlay", "Tampilkan overlay status"),
+    ("tray", "Tampilkan ikon system tray"),
     ("physical_guard", "Jeda gestur saat mouse/keyboard asli dipakai"),
 ]
 GESTURE_LABELS = {
