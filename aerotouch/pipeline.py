@@ -124,6 +124,9 @@ class Pipeline:
             from .overlay import StatusOverlay
             overlay = StatusOverlay(self.current_status, self.stop)
             overlay.start()
+        if self.cfg.tray:
+            from .tray import StatusTray
+            StatusTray(self.current_status, self.sm.request_freeze_toggle, self.stop).start()
         cap.start()
         inf.start()
         log.info("Berjalan. Masuk mode kursor: tahan telapak terbuka %.1f dtk. Freeze: %s | Keluar: %s%s",
