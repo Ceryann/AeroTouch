@@ -68,15 +68,21 @@ class DryRunBackend(InputBackend):
         self.calls.append(("zoom", notches)); log.debug("[dry-run] zoom %.2f", notches)
 
 
-def get_backend(name: str = "auto") -> InputBackend:
+def get_backend(name: str = "auto", monitor: int = 0) -> InputBackend:
     if name == "dry-run":
         return DryRunBackend()
     if name in ("auto", "windows"):
         if sys.platform == "win32":
             from .windows import WindowsBackend
-            return WindowsBackend()
+            return WindowsBackend(monitor)
         if name == "windows":
             raise RuntimeError("Backend 'windows' hanya untuk Windows.")
-        log.warning("Bukan Windows: memakai backend dry-run (dukungan macOS masih rencana).")
+    if name in ("auto", "macos"):
+        if sys.platform == "darwin":
+            from .macos import MacOSBackend
+            return MacOSBackend()
+        if name == "macos":
+            raise RuntimeError("Backend 'macos' hanya untuk macOS.")
+        log.warning("Bukan Windows/macOS: memakai backend dry-run.")
         return DryRunBackend()
     raise ValueError(f"Backend tidak dikenal: {name}")
