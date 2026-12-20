@@ -193,6 +193,7 @@ python scripts\download_model.py        :: sekali saja; setelah itu offline
 python -m aerotouch --dry-run        :: preview saja
 python -m aerotouch                  :: kontrol mouse sungguhan
 python -m aerotouch --no-preview     :: ukur latensi tanpa beban jendela preview
+python -m aerotouch --monitor 1      :: kontrol monitor kedua (0 = utama, 1.. = lainnya dari kiri ke kanan)
 python -m aerotouch --selfcheck      :: verifikasi dependensi + model tanpa kamera
 python -m aerotouch --print-config   :: tampilkan konfigurasi efektif
 ```
@@ -222,6 +223,7 @@ Workflow `build-windows.yml` menjalankan tes, membangun `AeroTouch.exe` dengan P
 |---|---|
 | `Ctrl` + `Alt` + `F` | Freeze / unfreeze |
 | `Ctrl` + `Alt` + `Q` | Keluar |
+| Klik kanan ikon tray | Freeze / lanjut, Pengaturan, Keluar |
 | `q` / `ESC` di jendela preview | Keluar |
 | `Ctrl` + `C` di terminal | Keluar |
 | Gestur shaka 2 dtk | Freeze / unfreeze |
@@ -253,6 +255,8 @@ Semua ambang batas ada di `aerotouch/config.py`. Untuk menimpanya, buat berkas J
 | `physical_guard` / `physical_guard_s` | `true` / 0,4 | Jeda gestur saat mouse atau keyboard asli dipakai |
 | `disabled_gestures` | `[]` | Subset dari `pinch`, `pinch_middle`, `two_finger`, `zoom` |
 | `overlay` | `true` | Overlay status (`--no-overlay` untuk menyembunyikan) |
+| `tray` | `true` | Ikon system tray; warna = status (`--no-tray` untuk mematikan) |
+| `monitor` | 0 | Monitor yang dikontrol: 0 = utama, 1.. = lainnya dari kiri ke kanan |
 
 Urutan tuning yang disarankan: (1) pastikan label benar di `--dry-run`, (2) atur masuk/keluar mode, (3) atur pinch dan drag, (4) atur kehalusan kursor, (5) atur scroll, (6) baca log latensi.
 
@@ -272,6 +276,7 @@ AeroTouch/
 │   ├── zoom.py              # pinch dua tangan → Ctrl + scroll
 │   ├── guard.py             # deteksi mouse/keyboard asli (jeda gestur)
 │   ├── overlay.py           # overlay status always-on-top (tkinter)
+│   ├── tray.py              # ikon system tray (pystray, opsional)
 │   ├── calibration.py       # wizard kalibrasi + profil pengguna
 │   ├── settings.py          # jendela pengaturan
 │   ├── cursor_mapper.py     # posisi tangan → piksel layar
@@ -284,7 +289,9 @@ AeroTouch/
 │   ├── selfcheck.py         # verifikasi instalasi
 │   └── backends/
 │       ├── __init__.py      # InputBackend + DryRunBackend
-│       └── windows.py       # injeksi input Windows (ctypes)
+│       ├── monitors.py      # urutan dan pemilihan monitor
+│       ├── windows.py       # injeksi input Windows (ctypes)
+│       └── macos.py         # injeksi input macOS (Quartz, belum diverifikasi)
 ├── tests/                   # tes otomatis tanpa kamera
 ├── scripts/download_model.py
 ├── packaging/               # launcher dan petunjuk untuk build .exe
@@ -318,14 +325,16 @@ Metrik `frame_total` dan `pinch->click` dihitung sejak `cap.read()` kembali. **L
 
 ## Status pengujian
 
-- **Otomatis (95 tes, tanpa kamera):** One Euro Filter, classifier dengan landmark sintetis, state machine (mode kursor, klik, drag, klik kanan, scroll, freeze, pelepasan tombol, jeda input fisik), zoom dua tangan, penurunan ambang kalibrasi, profil dan pengaturan, pemetaan kursor, dan pipeline end-to-end dengan backend dry-run.
-- **Manual:** kamera, MediaPipe, dan klasifikasi gestur sudah dicoba di laptop Windows dalam mode dry-run. Injeksi mouse sungguhan untuk tombol turun/naik, drag, dan klik kanan masih perlu diverifikasi di perangkat nyata.
+- **Otomatis (109 tes, tanpa kamera):** One Euro Filter, classifier dengan landmark sintetis, state machine (mode kursor, klik, drag, klik kanan, scroll, freeze, pelepasan tombol, jeda input fisik), zoom dua tangan, pemilihan monitor, backend macOS dengan modul Quartz tiruan, logika tray, penurunan ambang kalibrasi, profil dan pengaturan, pemetaan kursor, dan pipeline end-to-end dengan backend dry-run.
+- **Manual (sudah dicoba):** kamera, MediaPipe, dan klasifikasi gestur di laptop Windows dalam mode dry-run.
+- **Belum pernah dijalankan di perangkat nyata:** injeksi mouse sungguhan (tombol turun/naik, drag, klik kanan), zoom (`keybd_event` Ctrl), guard input fisik (hook pynput dan deteksi selisih posisi kursor), overlay tkinter (termasuk tembus klik), ikon tray, pemilihan monitor kedua, wizard kalibrasi, dan jendela pengaturan. Logikanya diuji otomatis; lapisan OS dan GUI-nya belum.
+- **Backend macOS belum pernah dijalankan di Mac sama sekali.** Izin Aksesibilitas dan Kamera, satuan scroll, dan pilihan modifier zoom (Command) perlu diuji.
 - Semua ambang klasifikasi adalah nilai awal dan perlu disesuaikan dengan tangan dan kamera masing-masing.
 
 ---
 
 ## Rencana
 
-- Ikon system tray (overlay status sudah ada, tray belum)
-- Dukungan multi-monitor dan macOS (`InputBackend` baru)
+- Verifikasi di perangkat nyata untuk semua butir "belum pernah dijalankan" di atas
+- Mode presentasi dan gestur swipe horizontal (PRD fase 3)
 - Kalibrasi berbasis ML bila penyetelan ambang tidak cukup
