@@ -8,6 +8,8 @@ CARA PAKAI
 
 PENGAMAN
   Ctrl+Alt+F : freeze / lanjut      Ctrl+Alt+Q : keluar
+  Klik kanan ikon AeroTouch di tray (dekat jam): freeze, pengaturan, keluar
+  Monitor kedua: AeroTouch.exe --monitor 1
   q / ESC di jendela preview : keluar     Ctrl+C di jendela hitam : keluar
   Gestur freeze: ibu jari + kelingking (shaka), tahan 2 detik.
 
