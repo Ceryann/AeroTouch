@@ -64,9 +64,17 @@ def run(cfg: Config) -> int:
         except Exception as exc:  # opsional -> hanya peringatan
             print(f"            PERINGATAN: tkinter tidak bisa dimuat, overlay/pengaturan nonaktif: {exc}")
 
+        step("pystray + Pillow (tray; opsional)")
+        try:
+            import PIL  # noqa: F401
+            import pystray  # noqa: F401
+            print("            ok")
+        except Exception as exc:  # opsional -> hanya peringatan
+            print(f"            PERINGATAN: tray nonaktif ({type(exc).__name__}: {exc})")
+
         step("backend input OS")
         from .backends import get_backend
-        backend = get_backend("auto")
+        backend = get_backend("auto", cfg.monitor)
         print(f"            {type(backend).__name__}, layar {backend.screen_size()}")
     except Exception as exc:
         ok = False
