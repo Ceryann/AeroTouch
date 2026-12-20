@@ -18,7 +18,9 @@ def main() -> None:
     ap.add_argument("--no-preview", action="store_true", help="tanpa jendela debug (lebih akurat untuk ukur latensi)")
     ap.add_argument("--camera", type=int, help="indeks kamera")
     ap.add_argument("--model", help="path hand_landmarker.task")
+    ap.add_argument("--monitor", type=int, help="indeks monitor (0 = utama, 1.. = lainnya dari kiri ke kanan)")
     ap.add_argument("--no-overlay", action="store_true", help="sembunyikan overlay status")
+    ap.add_argument("--no-tray", action="store_true", help="tanpa ikon system tray")
     ap.add_argument("--no-profile", action="store_true", help="abaikan profil pengguna (kalibrasi/pengaturan)")
     ap.add_argument("--calibrate", action="store_true", help="wizard kalibrasi gestur (menyimpan profil lokal)")
     ap.add_argument("--settings", action="store_true", help="buka jendela pengaturan lalu keluar")
@@ -43,10 +45,15 @@ def main() -> None:
         sys.exit(open_settings(profile))
     if args.no_overlay:
         cfg.overlay = False
+    if args.no_tray:
+        cfg.tray = False
     if args.dry_run:
         cfg.backend = "dry-run"
     if args.no_preview:
         cfg.preview = False
+    if args.monitor is not None:
+        cfg.monitor = args.monitor
+        cfg.validate()
     if args.camera is not None:
         cfg.camera_index = args.camera
     if args.model:
@@ -62,7 +69,7 @@ def main() -> None:
             print(f"{k} = {v}")
         return
 
-    Pipeline(cfg, get_backend(cfg.backend)).run()
+    Pipeline(cfg, get_backend(cfg.backend, cfg.monitor)).run()
 
 
 if __name__ == "__main__":
