@@ -85,6 +85,7 @@ class Config:
     disabled_gestures: tuple = ()     # subset dari DISABLEABLE_GESTURES
     cursor_sensitivity: float = 1.0   # >1 = region aktif mengecil (tangan bergerak lebih sedikit)
     overlay: bool = True              # overlay status always-on-top
+    tray: bool = True                 # ikon system tray (butuh pystray + Pillow; dilewati bila tidak ada)
 
     # --- kursor ---
     active_region: tuple = (0.2, 0.15, 0.8, 0.75)  # (x0, y0, x1, y1) frame -> seluruh layar
@@ -94,7 +95,8 @@ class Config:
     filter_gap_reset_s: float = 0.25
 
     # --- runtime ---
-    backend: str = "auto"             # auto | windows | dry-run
+    backend: str = "auto"             # auto | windows | macos | dry-run
+    monitor: int = 0                  # 0 = monitor utama; 1, 2, ... = monitor lain dari kiri ke kanan
     preview: bool = True
     hotkey_freeze: str = "<ctrl>+<alt>+f"
     hotkey_quit: str = "<ctrl>+<alt>+q"
@@ -125,6 +127,8 @@ class Config:
                              f"yang boleh: {list(DISABLEABLE_GESTURES)}")
         if not 0.2 <= self.cursor_sensitivity <= 5.0:
             raise ValueError("cursor_sensitivity harus di antara 0.2 dan 5.0")
+        if self.monitor < 0:
+            raise ValueError("monitor tidak boleh negatif")
         if self.physical_guard_s < 0:
             raise ValueError("physical_guard_s tidak boleh negatif")
 
