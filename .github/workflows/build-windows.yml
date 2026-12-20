@@ -65,7 +65,8 @@ jobs:
             --collect-all mediapipe \
             --hidden-import mediapipe.tasks.c \
             --hidden-import pynput.keyboard._win32 \
-            --hidden-import pynput.mouse._win32
+            --hidden-import pynput.mouse._win32 \
+            --hidden-import pystray._win32
 
       # Menjalankan exe hasil build: gagal di sini = bundle rusak (bukan baru ketahuan di laptop).
       - name: Self-check the built exe
