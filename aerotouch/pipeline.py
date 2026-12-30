@@ -15,7 +15,9 @@ from .guard import PhysicalInputGuard
 from .metrics import LatencyStats
 from .overlay import OverlayStatus
 from .state_machine import GestureStateMachine
-from .types import NONE, ActionCommand, GestureEvent, LandmarkFrame
+from .swipe import SwipeDetector
+from .types import (NONE, PINCH, PINCH_MIDDLE, TWO_FINGER, ActionCommand, GestureEvent,
+                    LandmarkFrame)
 from .zoom import ZoomGesture
 
 log = logging.getLogger(__name__)
@@ -32,11 +34,27 @@ class Pipeline:
         self.sm = GestureStateMachine(cfg)
         self.mapper = CursorMapper(cfg, sw, sh)
         self.zoom = ZoomGesture(cfg)
+        self.swipe = SwipeDetector(cfg)
+        self._presentation = threading.Event()
+        if cfg.presentation:
+            self._presentation.set()
         self.guard = PhysicalInputGuard(cfg, self.sm.request_physical_guard)
         self.stats = LatencyStats()
         self.last_event = None
         self._got_frame = False
         self._camera_error = False
+
+    @property
+    def presentation(self) -> bool:
+        return self._presentation.is_set()
+
+    def toggle_presentation(self) -> None:
+        """Aman dipanggil dari thread lain (hotkey / tray)."""
+        if self._presentation.is_set():
+            self._presentation.clear()
+        else:
+            self._presentation.set()
+        log.info("MODE PRESENTASI %s", "AKTIF (swipe = slide, kursor dikunci)" if self.presentation else "nonaktif")
 
     def _classify_all(self, lf: LandmarkFrame) -> list[GestureEvent]:
         hands = lf.hands[:2]
@@ -57,11 +75,17 @@ class Pipeline:
         t1 = time.perf_counter()
         # Dua tangan terlihat = mode zoom: aksi satu tangan dijeda (label dianggap NONE) supaya
         # pinch yang sedang terbentuk tidak menjadi klik. Mati bila zoom dinonaktifkan.
-        two_hands = self.cfg.zoom_available and len(events) >= 2
+        pres = self.presentation
+        two_hands = self.cfg.zoom_available and len(events) >= 2 and not pres
         sm_event = dataclasses.replace(event, label=NONE) if (two_hands and event) else event
+        if pres and event and event.label in (PINCH, PINCH_MIDDLE, TWO_FINGER):
+            sm_event = dataclasses.replace(event, label=NONE)  # presentasi: tanpa klik/scroll tak sengaja
         self.guard.poll(self.backend)
         cmds = self.sm.update(sm_event, lf.t_capture)
+        if pres:
+            cmds = [c for c in cmds if c.action != "cursor_target"]  # kursor dikunci selama presentasi
         cmds += self.zoom.update(events if two_hands else [], lf.t_capture, self.sm.engaged)
+        cmds += self.swipe.update(event, lf.t_capture, pres and self.sm.engaged)
         t2 = time.perf_counter()
         self._execute(cmds)
         t3 = time.perf_counter()
@@ -98,6 +122,9 @@ class Pipeline:
                 self.backend.scroll(p["notches"])
             elif a == "zoom":
                 self.backend.zoom(p["notches"])
+            elif a == "key":
+                self.backend.tap_key(p["name"])
+                log.info("KEY %s", p["name"])
             elif a == "mode":
                 log.info("MODE KURSOR %s", "AKTIF" if p["on"] else "nonaktif (gestur diabaikan)")
             elif a == "freeze":
@@ -107,7 +134,8 @@ class Pipeline:
         """Dibaca thread overlay; hanya membaca atribut sederhana."""
         camera = "error" if self._camera_error else ("ok" if self._got_frame else "waiting")
         return OverlayStatus(state=self.sm.state.value, gesture=self.sm.stable_label, camera=camera,
-                             zoom=self.zoom.active, guard=self.sm.guard_active(time.perf_counter()))
+                             zoom=self.zoom.active, guard=self.sm.guard_active(time.perf_counter()),
+                             presentation=self.presentation)
 
     # ---- siklus hidup ----
     def run(self) -> None:
@@ -126,7 +154,8 @@ class Pipeline:
             overlay.start()
         if self.cfg.tray:
             from .tray import StatusTray
-            StatusTray(self.current_status, self.sm.request_freeze_toggle, self.stop).start()
+            StatusTray(self.current_status, self.sm.request_freeze_toggle, self.stop,
+                       self.toggle_presentation).start()
         cap.start()
         inf.start()
         log.info("Berjalan. Masuk mode kursor: tahan telapak terbuka %.1f dtk. Freeze: %s | Keluar: %s%s",
@@ -171,6 +200,7 @@ class Pipeline:
             return None
         hk = keyboard.GlobalHotKeys({
             self.cfg.hotkey_freeze: self.sm.request_freeze_toggle,
+            self.cfg.hotkey_presentation: self.toggle_presentation,
             self.cfg.hotkey_quit: self.stop.set,
         })
         hk.start()

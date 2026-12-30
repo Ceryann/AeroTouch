@@ -27,6 +27,7 @@ class OverlayStatus:
     camera: str = "waiting"    # waiting | ok | error
     zoom: bool = False
     guard: bool = False
+    presentation: bool = False
 
 
 def describe(st: OverlayStatus) -> tuple[str, str, str]:
@@ -42,6 +43,10 @@ def describe(st: OverlayStatus) -> tuple[str, str, str]:
         return "JEDA", "mouse/keyboard asli dipakai", "#ffbb33"
     if st.zoom:
         return "ZOOM", "jauhkan = zoom in, dekatkan = zoom out", "#55ccff"
+    if st.presentation:
+        if st.state in ("CURSOR_ACTIVE", "CLICK_PENDING", "DRAG_ACTIVE", "RIGHT_WAIT", "SCROLL_ACTIVE"):
+            return "PRESENTASI", "swipe kiri/kanan = slide", "#55dd77"
+        return "SIAGA (presentasi)", "tahan telapak terbuka, lalu swipe", "#bbbbbb"
     names = {"CURSOR_ACTIVE": "KURSOR", "CLICK_PENDING": "KLIK", "DRAG_ACTIVE": "DRAG",
              "RIGHT_WAIT": "KLIK KANAN", "SCROLL_ACTIVE": "SCROLL"}
     if st.state in names:

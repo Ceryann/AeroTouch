@@ -40,9 +40,10 @@ def make_image(color: str, size: int = 64):
 
 class StatusTray(threading.Thread):
     def __init__(self, get_status: Callable[[], OverlayStatus], on_toggle_freeze: Callable[[], None],
-                 stop: threading.Event):
+                 stop: threading.Event, on_toggle_presentation: Callable[[], None] | None = None):
         super().__init__(name="tray", daemon=True)
         self._get, self._toggle, self._stop_evt = get_status, on_toggle_freeze, stop
+        self._toggle_pres = on_toggle_presentation
 
     def run(self) -> None:
         try:
@@ -59,6 +60,9 @@ class StatusTray(threading.Thread):
 
             menu = pystray.Menu(
                 pystray.MenuItem("Freeze / lanjut", lambda icon, item: self._toggle()),
+                *([pystray.MenuItem("Mode presentasi", lambda icon, item: self._toggle_pres(),
+                                    checked=lambda item: self._get().presentation)]
+                  if self._toggle_pres else []),
                 pystray.MenuItem("Pengaturan...", open_settings),
                 pystray.MenuItem("Keluar", lambda icon, item: self._stop_evt.set()),
             )

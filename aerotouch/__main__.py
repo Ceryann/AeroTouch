@@ -20,6 +20,7 @@ def main() -> None:
     ap.add_argument("--model", help="path hand_landmarker.task")
     ap.add_argument("--monitor", type=int, help="indeks monitor (0 = utama, 1.. = lainnya dari kiri ke kanan)")
     ap.add_argument("--no-overlay", action="store_true", help="sembunyikan overlay status")
+    ap.add_argument("--presentation", action="store_true", help="mulai di mode presentasi (swipe = slide)")
     ap.add_argument("--no-tray", action="store_true", help="tanpa ikon system tray")
     ap.add_argument("--no-profile", action="store_true", help="abaikan profil pengguna (kalibrasi/pengaturan)")
     ap.add_argument("--calibrate", action="store_true", help="wizard kalibrasi gestur (menyimpan profil lokal)")
@@ -45,6 +46,8 @@ def main() -> None:
         sys.exit(open_settings(profile))
     if args.no_overlay:
         cfg.overlay = False
+    if args.presentation:
+        cfg.presentation = True
     if args.no_tray:
         cfg.tray = False
     if args.dry_run:

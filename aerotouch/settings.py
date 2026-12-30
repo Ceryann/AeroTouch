@@ -22,6 +22,7 @@ SLIDERS = [
 BOOLS = [
     ("scroll_invert", "Balik arah scroll"),
     ("zoom_invert", "Balik arah zoom"),
+    ("swipe_invert", "Balik arah swipe (mode presentasi)"),
     ("overlay", "Tampilkan overlay status"),
     ("tray", "Tampilkan ikon system tray"),
     ("physical_guard", "Jeda gestur saat mouse/keyboard asli dipakai"),
