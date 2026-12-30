@@ -50,6 +50,8 @@ Semua gestur **diabaikan** sampai kamu masuk ke *mode kursor*, jadi tangan boleh
 
 **Guard input fisik:** begitu mouse atau keyboard asli dipakai, tombol gestur dilepas, mode kursor ditutup, dan output gestur dijeda 0,4 dtk (`physical_guard_s`). Untuk kembali, tahan telapak terbuka. Gerak mouse asli dideteksi dari selisih posisi kursor; klik, roda, dan tombol keyboard lewat listener global yang mengabaikan event injeksi AeroTouch sendiri. Tidak aktif di mode `--dry-run`.
 
+**Mode presentasi** (`Ctrl+Alt+P`, menu tray, atau `--presentation`): setelah masuk mode kursor, **swipe telapak terbuka** ke kanan menekan panah kanan (slide berikutnya) dan ke kiri menekan panah kiri (sebelumnya). Selama mode ini kursor dikunci dan pinch/dua jari/zoom diabaikan, jadi tangan yang bergerak tidak mengklik atau men-scroll slide. Swipe harus melewati 22% lebar frame dalam 0,4 dtk, dominan horizontal, dengan jeda 0,8 dtk agar gerak kembali tangan tidak dihitung swipe sebaliknya. `swipe_invert` membalik arah.
+
 Pose yang tidak dikenali di dalam mode hanya ditahan: tidak keluar mode dan tidak menghasilkan aksi. Tombol mouse yang sedang tertekan **selalu dilepas** bila pinch hilang, tangan hilang lebih dari 0,2 dtk, freeze, keluar mode, atau program ditutup, jadi tombol tidak akan nyangkut.
 
 ---
@@ -193,6 +195,7 @@ python scripts\download_model.py        :: sekali saja; setelah itu offline
 python -m aerotouch --dry-run        :: preview saja
 python -m aerotouch                  :: kontrol mouse sungguhan
 python -m aerotouch --no-preview     :: ukur latensi tanpa beban jendela preview
+python -m aerotouch --presentation  :: mulai di mode presentasi (swipe = slide)
 python -m aerotouch --monitor 1      :: kontrol monitor kedua (0 = utama, 1.. = lainnya dari kiri ke kanan)
 python -m aerotouch --selfcheck      :: verifikasi dependensi + model tanpa kamera
 python -m aerotouch --print-config   :: tampilkan konfigurasi efektif
@@ -222,6 +225,7 @@ Workflow `build-windows.yml` menjalankan tes, membangun `AeroTouch.exe` dengan P
 | Cara | Efek |
 |---|---|
 | `Ctrl` + `Alt` + `F` | Freeze / unfreeze |
+| `Ctrl` + `Alt` + `P` | Mode presentasi on/off |
 | `Ctrl` + `Alt` + `Q` | Keluar |
 | Klik kanan ikon tray | Freeze / lanjut, Pengaturan, Keluar |
 | `q` / `ESC` di jendela preview | Keluar |
@@ -257,6 +261,9 @@ Semua ambang batas ada di `aerotouch/config.py`. Untuk menimpanya, buat berkas J
 | `overlay` | `true` | Overlay status (`--no-overlay` untuk menyembunyikan) |
 | `tray` | `true` | Ikon system tray; warna = status (`--no-tray` untuk mematikan) |
 | `monitor` | 0 | Monitor yang dikontrol: 0 = utama, 1.. = lainnya dari kiri ke kanan |
+| `presentation` | `false` | Mulai langsung di mode presentasi |
+| `swipe_min_dist` / `swipe_window_s` / `swipe_cooldown_s` | 0,22 / 0,4 / 0,8 | Jarak (lebar frame), jendela waktu, dan jeda swipe |
+| `swipe_invert` | `false` | Balik arah swipe |
 
 Urutan tuning yang disarankan: (1) pastikan label benar di `--dry-run`, (2) atur masuk/keluar mode, (3) atur pinch dan drag, (4) atur kehalusan kursor, (5) atur scroll, (6) baca log latensi.
 
@@ -274,6 +281,7 @@ AeroTouch/
 │   ├── classifier.py        # landmark → label gestur
 │   ├── state_machine.py     # label → ActionCommand (mode kursor)
 │   ├── zoom.py              # pinch dua tangan → Ctrl + scroll
+│   ├── swipe.py             # swipe horizontal → panah (mode presentasi)
 │   ├── guard.py             # deteksi mouse/keyboard asli (jeda gestur)
 │   ├── overlay.py           # overlay status always-on-top (tkinter)
 │   ├── tray.py              # ikon system tray (pystray, opsional)
@@ -325,9 +333,9 @@ Metrik `frame_total` dan `pinch->click` dihitung sejak `cap.read()` kembali. **L
 
 ## Status pengujian
 
-- **Otomatis (109 tes, tanpa kamera):** One Euro Filter, classifier dengan landmark sintetis, state machine (mode kursor, klik, drag, klik kanan, scroll, freeze, pelepasan tombol, jeda input fisik), zoom dua tangan, pemilihan monitor, backend macOS dengan modul Quartz tiruan, logika tray, penurunan ambang kalibrasi, profil dan pengaturan, pemetaan kursor, dan pipeline end-to-end dengan backend dry-run.
+- **Otomatis (124 tes, tanpa kamera):** One Euro Filter, classifier dengan landmark sintetis, state machine (mode kursor, klik, drag, klik kanan, scroll, freeze, pelepasan tombol, jeda input fisik), zoom dua tangan, swipe dan mode presentasi, pemilihan monitor, backend macOS dengan modul Quartz tiruan, logika tray, penurunan ambang kalibrasi, profil dan pengaturan, pemetaan kursor, dan pipeline end-to-end dengan backend dry-run.
 - **Manual (sudah dicoba):** kamera, MediaPipe, dan klasifikasi gestur di laptop Windows dalam mode dry-run.
-- **Belum pernah dijalankan di perangkat nyata:** injeksi mouse sungguhan (tombol turun/naik, drag, klik kanan), zoom (`keybd_event` Ctrl), guard input fisik (hook pynput dan deteksi selisih posisi kursor), overlay tkinter (termasuk tembus klik), ikon tray, pemilihan monitor kedua, wizard kalibrasi, dan jendela pengaturan. Logikanya diuji otomatis; lapisan OS dan GUI-nya belum.
+- **Belum pernah dijalankan di perangkat nyata:** injeksi mouse sungguhan (tombol turun/naik, drag, klik kanan), zoom (`keybd_event` Ctrl), swipe dan mode presentasi (`keybd_event` panah, termasuk di PowerPoint/Slides sungguhan), guard input fisik (hook pynput dan deteksi selisih posisi kursor), overlay tkinter (termasuk tembus klik), ikon tray, pemilihan monitor kedua, wizard kalibrasi, dan jendela pengaturan. Logikanya diuji otomatis; lapisan OS dan GUI-nya belum.
 - **Backend macOS belum pernah dijalankan di Mac sama sekali.** Izin Aksesibilitas dan Kamera, satuan scroll, dan pilihan modifier zoom (Command) perlu diuji.
 - Semua ambang klasifikasi adalah nilai awal dan perlu disesuaikan dengan tangan dan kamera masing-masing.
 
@@ -336,5 +344,5 @@ Metrik `frame_total` dan `pinch->click` dihitung sejak `cap.read()` kembali. **L
 ## Rencana
 
 - Verifikasi di perangkat nyata untuk semua butir "belum pernah dijalankan" di atas
-- Mode presentasi dan gestur swipe horizontal (PRD fase 3)
+- Integrasi aplikasi populer untuk presentasi (PRD fase 3), mis. laser pointer dan penunjuk slide
 - Kalibrasi berbasis ML bila penyetelan ambang tidak cukup
