@@ -76,6 +76,15 @@ class Config:
     zoom_max_notches: int = 3         # batas notch per frame
     zoom_invert: bool = False
 
+    # --- mode presentasi + swipe horizontal ---
+    presentation: bool = False        # mulai langsung di mode presentasi
+    swipe_min_dist: float = 0.22      # perpindahan horizontal minimum (lebar frame)
+    swipe_window_s: float = 0.4       # harus tercapai dalam jendela waktu ini
+    swipe_max_vertical_ratio: float = 0.6   # gerak vertikal maksimum relatif terhadap horizontal
+    swipe_cooldown_s: float = 0.8     # jeda setelah satu swipe (abaikan gerak kembali tangan)
+    swipe_invert: bool = False        # True = swipe kanan -> slide sebelumnya
+    hotkey_presentation: str = "<ctrl>+<alt>+p"
+
     # --- guard input fisik (FR-12) ---
     physical_guard: bool = True
     physical_guard_s: float = 0.4     # jeda output gestur setelah mouse/keyboard asli dipakai
