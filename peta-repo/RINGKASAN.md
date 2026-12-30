@@ -1,34 +1,34 @@
 # Peta Repo
 
-Dibuat otomatis dari commit `2f9f04e` (47 file utama, 13 file tes, 117 relasi). Untuk detail implementasi, baca file dan rentang baris yang disebut di sini.
+Dibuat otomatis dari commit `0df50a2` (47 file utama, 13 file tes, 117 relasi). Untuk detail implementasi, baca file dan rentang baris yang disebut di sini.
 
 ## Cuplikan README
-<div align="center">
-
-# 🖐️ AeroTouch
-
-**Kendalikan mouse laptop Windows dengan gestur tangan di depan webcam.**
-Tanpa sensor khusus, tanpa cloud, tanpa kirim satu frame pun keluar dari laptopmu.
-
-![Python](https://img.shields.io/badge/Python-3.10%E2%80%933.12-3776AB?logo=python&logoColor=white)
-![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-HandLandmarker-00A67E)
-![Privasi](https://img.shields.io/badge/pemrosesan-100%25%20lokal-success)
-
-</div>
-
----
-
-## Ringkasan
-
-AeroTouch membaca tangan lewat webcam, mengenali gestur, lalu menyuntikkan event mouse ke Windows secara langsung. Ia bukan pengganti mouse, melainkan **jalur input alternatif** untuk saat kontak fisik tidak praktis: presentasi sambil berdiri, menonton atau membaca saat tangan sibuk, atau pengguna dengan keterbatasan gerak tangan.
-
-Empat hal yang jadi fokus rekayasa, karena di sinilah sistem gestur biasanya gagal:
-
-| Masalah umum | Cara AeroTouch menanganinya |
-|---|---|
-| **Latensi** | Pipeline 3 thread dengan buffer satu frame: frame lama dibuang, yang diproses selalu yang terbaru |
-| **Kurso
+<div align="center">
+
+# 🖐️ AeroTouch
+
+**Kendalikan mouse laptop Windows dengan gestur tangan di depan webcam.**
+Tanpa sensor khusus, tanpa cloud, tanpa kirim satu frame pun keluar dari laptopmu.
+
+![Python](https://img.shields.io/badge/Python-3.10%E2%80%933.12-3776AB?logo=python&logoColor=white)
+![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![MediaPipe](https://img.shields.io/badge/MediaPipe-HandLandmarker-00A67E)
+![Privasi](https://img.shields.io/badge/pemrosesan-100%25%20lokal-success)
+
+</div>
+
+---
+
+## Ringkasan
+
+AeroTouch membaca tangan lewat webcam, mengenali gestur, lalu menyuntikkan event mouse ke Windows secara langsung. Ia bukan pengganti mouse, melainkan **jalur input alternatif** untuk saat kontak fisik tidak praktis: presentasi sambil berdiri, menonton atau membaca saat tangan sibuk, atau pengguna dengan keterbatasan gerak tangan.
+
+Empat hal yang jadi fokus rekayasa, karena di sinilah sistem gestur biasanya gagal:
+
+| Masalah umum | Cara AeroTouch menanganinya |
+|---|---|
+| **Latensi** | Pipeline 3 thread dengan buffer satu frame: frame lama dibuang, yang diproses selalu yang terbaru |
+| **Kursor bergetar** | One Euro F
 
 ## File inti (paling banyak dipakai)
 - aerotouch/config.py: dipakai 14 file utama (+10 tes)
