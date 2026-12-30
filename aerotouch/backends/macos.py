@@ -104,6 +104,14 @@ class MacOSBackend(InputBackend):
     def scroll(self, notches: float) -> None:
         self._scroll_event(notches)
 
+    _KEYCODES = {"left": 123, "right": 124, "down": 125, "up": 126, "pageup": 116, "pagedown": 121,
+                 "home": 115, "end": 119, "esc": 53}
+
+    def tap_key(self, name: str) -> None:
+        code = self._KEYCODES[name]  # KeyError bila nama tidak dikenal (bug pemanggil)
+        for down in (True, False):
+            self._post(self._q.CGEventCreateKeyboardEvent(None, code, down))
+
     def ctrl(self, down: bool) -> None:
         """Tidak dipakai: modifier zoom dipasang langsung pada event scroll (lihat zoom)."""
 

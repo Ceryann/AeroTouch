@@ -18,7 +18,10 @@ from .monitors import Rect, order_monitors, select_monitor
 _user32 = ctypes.windll.user32
 _LEFTDOWN, _LEFTUP, _RIGHTDOWN, _RIGHTUP, _WHEEL = 0x0002, 0x0004, 0x0008, 0x0010, 0x0800
 _WHEEL_DELTA = 120
-_VK_CONTROL, _KEYEVENTF_KEYUP = 0x11, 0x0002
+_VK_CONTROL, _KEYEVENTF_KEYUP, _KEYEVENTF_EXTENDED = 0x11, 0x0002, 0x0001
+_VK = {"left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "pageup": 0x21, "pagedown": 0x22,
+       "end": 0x23, "home": 0x24, "esc": 0x1B}
+_EXTENDED = {"left", "up", "right", "down", "pageup", "pagedown", "end", "home"}  # tanpa flag ini = numpad
 _FLAGS = {
     ("left", True): _LEFTDOWN, ("left", False): _LEFTUP,
     ("right", True): _RIGHTDOWN, ("right", False): _RIGHTUP,
@@ -91,6 +94,12 @@ class WindowsBackend(InputBackend):
             self._last_set = (pt.x, pt.y)  # sinkronkan: satu deteksi per gerakan, bukan per frame diam
             return True
         return False
+
+    def tap_key(self, name: str) -> None:
+        vk = _VK[name]  # KeyError bila nama tidak dikenal (bug pemanggil)
+        ext = _KEYEVENTF_EXTENDED if name in _EXTENDED else 0
+        _user32.keybd_event(vk, 0, ext, 0)
+        _user32.keybd_event(vk, 0, ext | _KEYEVENTF_KEYUP, 0)
 
     def ctrl(self, down: bool) -> None:
         _user32.keybd_event(_VK_CONTROL, 0, 0 if down else _KEYEVENTF_KEYUP, 0)

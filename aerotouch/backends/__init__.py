@@ -23,6 +23,10 @@ class InputBackend(ABC):
         """notches > 0 = scroll naik. 1.0 = satu 'klik' roda mouse."""
 
     @abstractmethod
+    def tap_key(self, name: str) -> None:
+        """Tekan lalu lepas satu tombol navigasi: left, right, up, down, pageup, pagedown, home, end, esc."""
+
+    @abstractmethod
     def ctrl(self, down: bool) -> None:
         """Tekan/lepas tombol Ctrl (dipakai zoom)."""
 
@@ -64,6 +68,7 @@ class DryRunBackend(InputBackend):
     def scroll(self, notches):
         self.calls.append(("scroll", notches)); log.debug("[dry-run] scroll %.2f", notches)
     def ctrl(self, down): self.calls.append(("ctrl", down))
+    def tap_key(self, name): self.calls.append(("key", name)); log.info("[dry-run] KEY %s", name)
     def zoom(self, notches):
         self.calls.append(("zoom", notches)); log.debug("[dry-run] zoom %.2f", notches)
 
