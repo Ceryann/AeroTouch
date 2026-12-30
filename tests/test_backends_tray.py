@@ -62,6 +62,7 @@ def fake_quartz(width=1440, height=900, ox=0, oy=0):
     q.CGEventCreateScrollWheelEvent = lambda src, unit, n, delta: {"type": "scroll", "delta": delta}
     q.CGEventSetIntegerValueField = lambda ev, field, v: ev.__setitem__("click", v)
     q.CGEventSetFlags = lambda ev, flags: ev.__setitem__("flags", flags)
+    q.CGEventCreateKeyboardEvent = lambda src, code, down: {"type": "key", "code": code, "down": down}
     q.CGEventPost = lambda tap, ev: q.calls.append(dict(ev))
     q.cursor = types.SimpleNamespace(x=0.0, y=0.0)
     q.CGEventCreate = lambda src: "probe"
@@ -114,6 +115,13 @@ class MacBackendTests(unittest.TestCase):
         self.assertEqual(len(self.q.calls), n)
         be.zoom(-1)
         self.assertEqual((self.q.calls[-1]["delta"], self.q.calls[-1]["flags"]), (-30, "kCGEventFlagMaskCommand"))
+
+    def test_tap_key_posts_down_then_up(self):
+        be = self.make()
+        be.tap_key("right")
+        self.assertEqual([(c["code"], c["down"]) for c in self.q.calls[-2:]], [(124, True), (124, False)])
+        with self.assertRaises(KeyError):
+            be.tap_key("bogus")
 
     def test_close_releases_buttons(self):
         be = self.make()
